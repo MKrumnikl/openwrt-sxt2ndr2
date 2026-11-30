@@ -1,0 +1,207 @@
+diff --git a/target/linux/ath79/dts/ar9344_mikrotik_routerboard-sxt-2nd-r2.dts b/target/linux/ath79/dts/ar9344_mikrotik_routerboard-sxt-2nd-r2.dts
+new file mode 100644
+index 0000000..761d989
+--- /dev/null
++++ b/target/linux/ath79/dts/ar9344_mikrotik_routerboard-sxt-2nd-r2.dts
+@@ -0,0 +1,114 @@
++// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
++
++#include <dt-bindings/leds/common.h>
++
++#include "ar9344_mikrotik_routerboard.dtsi"
++
++/ {
++	compatible = "mikrotik,routerboard-sxt-2nd-r2", "qca,ar9344";
++	model = "MikroTik RouterBOARD SXT 2nD r2 (SXT Lite2)";
++
++	gpio-export {
++		compatible = "gpio-export";
++
++		gpio_nand_power {
++			gpio-export,name = "sxt2n:power:nand";
++			gpio-export,output = <0>;
++			gpios = <&gpio 14 GPIO_ACTIVE_LOW>;
++		};
++	};
++
++	beeper {
++		compatible = "gpio-beeper";
++		gpios = <&gpio 19 GPIO_ACTIVE_HIGH>;
++	};
++};
++
++&leds {
++	power {
++		function = LED_FUNCTION_POWER;
++		color = <LED_COLOR_ID_GREEN>;
++		gpios = <&gpio 11 GPIO_ACTIVE_HIGH>;
++		default-state = "on";
++	};
++
++	led_user: user {
++		label = "green:user";
++		gpios = <&gpio 3 GPIO_ACTIVE_LOW>;
++	};
++};
++
++&spi {
++	status = "okay";
++
++	flash@0 {
++		compatible = "jedec,spi-nor";
++		reg = <0>;
++		spi-max-frequency = <40000000>;
++
++		partitions {
++			compatible = "fixed-partitions";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			partition@0 {
++				label = "RouterBoot";
++				reg = <0x0 0x10000>;
++				read-only;
++				compatible = "mikrotik,routerboot-partitions";
++				#address-cells = <1>;
++				#size-cells = <1>;
++
++				partition@0 {
++					label = "bootloader1";
++					reg = <0x0 0x0>;
++					read-only;
++				};
++
++				hard_config {
++					read-only;
++				};
++
++				bios {
++					size = <0x1000>;
++					read-only;
++				};
++
++				soft_config {
++					read-only;
++				};
++			};
++		};
++	};
++};
++
++&nand {
++	status = "okay";
++
++	nand-ecc-mode = "soft";
++	nand-ecc-step-size = <2048>;
++	qca,nand-swap-dma;
++	qca,nand-scan-fixup;
++
++	partitions {
++		compatible = "fixed-partitions";
++		#address-cells = <1>;
++		#size-cells = <1>;
++
++		partition@0 {
++			label = "booter";
++			reg = <0x0000000 0x0040000>;
++			read-only;
++		};
++
++		partition@40000 {
++			label = "kernel";
++			reg = <0x0040000 0x03c0000>;
++		};
++
++		partition@400000 {
++			label = "ubi";
++			reg = <0x0400000 0x7c00000>;
++		};
++	};
++};
+diff --git a/target/linux/ath79/image/mikrotik.mk b/target/linux/ath79/image/mikrotik.mk
+index 19cbf30..e51b37f 100644
+--- a/target/linux/ath79/image/mikrotik.mk
++++ b/target/linux/ath79/image/mikrotik.mk
+@@ -161,6 +161,14 @@ define Device/mikrotik_routerboard-mapl-2nd
+ endef
+ TARGET_DEVICES += mikrotik_routerboard-mapl-2nd
+ 
++define Device/mikrotik_routerboard-sxt-2nd-r2
++  $(Device/mikrotik_nand)
++  SOC := ar9344
++  DEVICE_MODEL := RouterBOARD SXT 2nD r2 (SXT Lite2)
++  DEVICE_PACKAGES += rssileds kmod-gpio-beeper
++endef
++TARGET_DEVICES += mikrotik_routerboard-sxt-2nd-r2
++
+ define Device/mikrotik_routerboard-sxt-5nd-r2
+   $(Device/mikrotik_nand)
+   SOC := ar9344
+diff --git a/target/linux/ath79/mikrotik/base-files/etc/board.d/01_leds b/target/linux/ath79/mikrotik/base-files/etc/board.d/01_leds
+index 16cb628..2cd14aa 100644
+--- a/target/linux/ath79/mikrotik/base-files/etc/board.d/01_leds
++++ b/target/linux/ath79/mikrotik/base-files/etc/board.d/01_leds
+@@ -51,6 +51,7 @@ mikrotik,routerboard-wapr-2nd)
+ 	ucidef_set_led_rssi "rssimedium" "rssimedium" "green:rssimedium" "wlan0" "33" "100"
+ 	ucidef_set_led_rssi "rssihigh" "rssihigh" "green:rssihigh" "wlan0" "66" "100"
+ 	;;
++mikrotik,routerboard-sxt-2nd-r2|\
+ mikrotik,routerboard-sxt-5nd-r2)
+ 	ucidef_set_rssimon "wlan0" "200000" "1"
+ 	ucidef_set_led_rssi "rssilow" "rssilow" "green:rssilow" "wlan0" "1" "100"
+diff --git a/target/linux/ath79/mikrotik/base-files/etc/board.d/02_network b/target/linux/ath79/mikrotik/base-files/etc/board.d/02_network
+index 4da5884..5e812a8 100644
+--- a/target/linux/ath79/mikrotik/base-files/etc/board.d/02_network
++++ b/target/linux/ath79/mikrotik/base-files/etc/board.d/02_network
+@@ -25,6 +25,7 @@ ath79_setup_interfaces()
+ 	mikrotik,routerboard-lhg-2nd|\
+ 	mikrotik,routerboard-lhg-5nd|\
+ 	mikrotik,routerboard-mapl-2nd|\
++	mikrotik,routerboard-sxt-2nd-r2|\
+ 	mikrotik,routerboard-sxt-5nd-r2|\
+ 	mikrotik,routerboard-wap-2nd|\
+ 	mikrotik,routerboard-wap-g-5hact2hnd|\
+@@ -69,6 +70,7 @@ ath79_setup_macs()
+ 	mikrotik,routerboard-lhg-5nd|\
+ 	mikrotik,routerboard-map-2nd|\
+ 	mikrotik,routerboard-mapl-2nd|\
++	mikrotik,routerboard-sxt-2nd-r2|\
+ 	mikrotik,routerboard-sxt-5nd-r2|\
+ 	mikrotik,routerboard-wap-2nd|\
+ 	mikrotik,routerboard-wap-g-5hact2hnd|\
+diff --git a/target/linux/ath79/mikrotik/base-files/etc/board.d/05_compat-version b/target/linux/ath79/mikrotik/base-files/etc/board.d/05_compat-version
+index 2e079bf..a88d200 100644
+--- a/target/linux/ath79/mikrotik/base-files/etc/board.d/05_compat-version
++++ b/target/linux/ath79/mikrotik/base-files/etc/board.d/05_compat-version
+@@ -14,6 +14,7 @@ case "$(board_name)" in
+ 	mikrotik,routerboard-922uags-5hpacd|\
+ 	mikrotik,routerboard-951g-2hnd|\
+ 	mikrotik,routerboard-951ui-2hnd|\
++	mikrotik,routerboard-sxt-2nd-r2|\
+ 	mikrotik,routerboard-sxt-5nd-r2)
+ 		ucidef_set_compat_version "1.1"
+ 		;;
+diff --git a/target/linux/ath79/mikrotik/base-files/etc/hotplug.d/firmware/10-ath9k-eeprom b/target/linux/ath79/mikrotik/base-files/etc/hotplug.d/firmware/10-ath9k-eeprom
+index e7bf17d..457980d 100644
+--- a/target/linux/ath79/mikrotik/base-files/etc/hotplug.d/firmware/10-ath9k-eeprom
++++ b/target/linux/ath79/mikrotik/base-files/etc/hotplug.d/firmware/10-ath9k-eeprom
+@@ -28,6 +28,7 @@ case "$FIRMWARE" in
+ 	mikrotik,routerboard-912uag-2hpnd|\
+ 	mikrotik,routerboard-lhg-2nd|\
+ 	mikrotik,routerboard-lhg-5nd|\
++	mikrotik,routerboard-sxt-2nd-r2|\
+ 	mikrotik,routerboard-sxt-5nd-r2|\
+ 	mikrotik,routerboard-wap-2nd|\
+ 	mikrotik,routerboard-wapr-2nd)
+diff --git a/target/linux/ath79/mikrotik/base-files/lib/upgrade/platform.sh b/target/linux/ath79/mikrotik/base-files/lib/upgrade/platform.sh
+index c4d401b..695f732 100644
+--- a/target/linux/ath79/mikrotik/base-files/lib/upgrade/platform.sh
++++ b/target/linux/ath79/mikrotik/base-files/lib/upgrade/platform.sh
+@@ -37,6 +37,7 @@ platform_do_upgrade() {
+ 	mikrotik,routerboard-922uags-5hpacd|\
+ 	mikrotik,routerboard-951g-2hnd|\
+ 	mikrotik,routerboard-951ui-2hnd|\
++	mikrotik,routerboard-sxt-2nd-r2|\
+ 	mikrotik,routerboard-sxt-5nd-r2)
+ 		platform_do_upgrade_mikrotik_nand "$1"
+ 		;;
